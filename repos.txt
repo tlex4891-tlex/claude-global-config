@@ -1,0 +1,7 @@
+# List of repositories to auto-sync CLAUDE.md to
+# Format: owner/repository-name
+# Lines starting with # are ignored
+#
+# Example:
+# yourusername/my-nextjs-app
+# yourusername/my-other-project

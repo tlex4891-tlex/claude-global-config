@@ -1,0 +1,48 @@
+name: Sync CLAUDE.md to Repository
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_repo:
+        description: 'Target repository (owner/repo)'
+        required: true
+        type: string
+      target_branch:
+        description: 'Target branch (default: main)'
+        required: false
+        default: 'main'
+        type: string
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source (claude-global-config)
+        uses: actions/checkout@v4
+        with:
+          path: source
+
+      - name: Checkout target repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.inputs.target_repo }}
+          token: ${{ secrets.SYNC_TOKEN }}
+          ref: ${{ github.event.inputs.target_branch }}
+          path: target
+
+      - name: Copy CLAUDE.md to target
+        run: cp source/CLAUDE.md target/CLAUDE.md
+
+      - name: Commit and push to target
+        working-directory: target
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add CLAUDE.md
+          if git diff --staged --quiet; then
+            echo "No changes to commit - CLAUDE.md is already up to date"
+          else
+            git commit -m "chore: sync global CLAUDE.md from claude-global-config"
+            git push origin ${{ github.event.inputs.target_branch }}
+            echo "Successfully synced CLAUDE.md to ${{ github.event.inputs.target_repo }}"
+          fi

@@ -1,0 +1,52 @@
+name: Auto-sync CLAUDE.md to all registered repos
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'CLAUDE.md'
+
+jobs:
+  sync-all:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Sync to all registered repositories
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          if [ ! -f repos.txt ]; then
+            echo "No repos.txt found - skipping auto-sync"
+            exit 0
+          fi
+
+          while IFS= read -r repo || [ -n "$repo" ]; do
+            # Skip empty lines and comments
+            [[ -z "$repo" || "$repo" == \#* ]] && continue
+
+            echo "Syncing to: $repo"
+
+            # Clone target repo
+            gh repo clone "$repo" /tmp/target-repo -- --depth=1 2>/dev/null || {
+              echo "Failed to clone $repo, skipping"
+              continue
+            }
+
+            cp CLAUDE.md /tmp/target-repo/CLAUDE.md
+
+            cd /tmp/target-repo
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add CLAUDE.md
+
+            if git diff --staged --quiet; then
+              echo "$repo: already up to date"
+            else
+              git commit -m "chore: sync global CLAUDE.md from claude-global-config"
+              git push && echo "$repo: synced successfully" || echo "$repo: push failed"
+            fi
+
+            cd /tmp && rm -rf target-repo
+          done < "$GITHUB_WORKSPACE/repos.txt"
